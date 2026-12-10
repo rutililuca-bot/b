@@ -1,0 +1,119 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidSchedule(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidIsoDate(data.anchorISO) &&
+             data.themeMode is string &&
+             data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.operators is list &&
+             data.operators.size() >= 1 &&
+             data.operators.size() <= 50 &&
+             data.operators[0] is map &&
+             (!('swapRequests' in data) || (data.swapRequests is list && data.swapRequests.size() <= 100));
+    }
+
+    function isValidTimeHHmm(val) {
+      return val is string && val.size() == 5 && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidOverride(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidIsoDate(data.dateISO) &&
+             data.operatorId is string &&
+             data.operatorId.size() >= 1 &&
+             data.operatorId.size() <= 64 &&
+             data.operatorId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.code is string &&
+             data.code in ['M', 'N', 'P', 'D12', 'N12', 'PERM', 'RIP', 'FERIE', 'MAL', 'EXTRA'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             (!('swappedWithId' in data) || (data.swappedWithId is string && data.swappedWithId.size() <= 64)) &&
+             (!('customStart' in data) || isValidTimeHHmm(data.customStart)) &&
+             (!('customEnd' in data) || isValidTimeHHmm(data.customEnd)) &&
+             (!('customHours' in data) || (data.customHours is int && data.customHours >= 1 && data.customHours <= 24));
+    }
+
+    match /users/{userId}/schedules/{scheduleId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(scheduleId) &&
+                       incoming().keys().hasAll(['userId', 'anchorISO', 'themeMode', 'operators', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'anchorISO', 'themeMode', 'operators', 'swapRequests', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidSchedule(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(scheduleId) &&
+                       isValidSchedule(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['anchorISO', 'themeMode', 'operators', 'swapRequests', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(scheduleId);
+    }
+
+    match /users/{userId}/overrides/{overrideId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(overrideId) &&
+                       incoming().keys().hasAll(['userId', 'dateISO', 'operatorId', 'code', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'dateISO', 'operatorId', 'code', 'note', 'swappedWithId', 'customStart', 'customEnd', 'customHours', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidOverride(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(overrideId) &&
+                       isValidOverride(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['dateISO', 'operatorId', 'code', 'note', 'swappedWithId', 'customStart', 'customEnd', 'customHours', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(overrideId);
+    }
+  }
+}

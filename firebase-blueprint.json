@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "ShiftSchedule": {
+      "title": "ShiftSchedule",
+      "description": "Configurazione principale turnazione sala operativa H24 (data di ancoraggio, operatori e tema).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID dell'utente autenticato proprietario della configurazione."
+        },
+        "anchorISO": {
+          "type": "string",
+          "description": "Data di ancoraggio ciclo in formato YYYY-MM-DD."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["SYSTEM", "LIGHT", "DARK"],
+          "description": "Preferenza tema chiaro/scuro/sistema."
+        },
+        "operators": {
+          "type": "array",
+          "description": "Lista operatori (titolari + jolly opzionale) con id, nome, cycleOffset, isJolly, enabled."
+        },
+        "swapRequests": {
+          "type": "array",
+          "description": "Richieste di cambio turno (SAME_DAY / TWO_DAYS) con stato PENDING, APPROVED o REJECTED."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server di creazione (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server di ultimo aggiornamento (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "anchorISO", "themeMode", "operators", "createdAt", "updatedAt"]
+    },
+    "ShiftOverrideDoc": {
+      "title": "ShiftOverrideDoc",
+      "description": "Singola eccezione o variazione turno salvata per una data e un operatore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID dell'utente autenticato proprietario dell'eccezione."
+        },
+        "dateISO": {
+          "type": "string",
+          "description": "Data dell'eccezione in formato YYYY-MM-DD."
+        },
+        "operatorId": {
+          "type": "string",
+          "description": "Identificativo operatore."
+        },
+        "code": {
+          "type": "string",
+          "enum": ["M", "N", "P", "D12", "N12", "PERM", "RIP", "FERIE", "MAL", "EXTRA"],
+          "description": "Codice turno applicato come eccezione."
+        },
+        "note": {
+          "type": "string",
+          "description": "Nota opzionale sull'eccezione."
+        },
+        "swappedWithId": {
+          "type": "string",
+          "description": "ID opzionale collega coinvolto nel cambio turno."
+        },
+        "customStart": {
+          "type": "string",
+          "description": "Orario di inizio personalizzato (HH:mm)."
+        },
+        "customEnd": {
+          "type": "string",
+          "description": "Orario di fine personalizzato (HH:mm)."
+        },
+        "customHours": {
+          "type": "integer",
+          "description": "Durata esatta in ore lavorate calcolata per il turno."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server di creazione (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server di ultimo aggiornamento (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "dateISO", "operatorId", "code", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ShiftSchedule" },
+      "description": "Configurazione turnazione dell'utente sincronizzata su Firestore."
+    },
+    "/users/{userId}/overrides/{overrideId}": {
+      "schema": { "$ref": "#/entities/ShiftOverrideDoc" },
+      "description": "Eccezioni turni giornaliere sincronizzate su Firestore."
+    }
+  }
+}

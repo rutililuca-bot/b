@@ -1,0 +1,6 @@
+{
+  "name": "Sala Turni",
+  "description": "Sala Turni — Stadio Olimpico Roma H24 con ciclo 8 giorni, cambi multipli, vista oggi, griglia mensile ed export PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
